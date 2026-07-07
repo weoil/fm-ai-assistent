@@ -8,6 +8,7 @@ import com.github.fmaiassistent.domain.enums.MoneyCurrency;
 import com.github.fmaiassistent.repository.*;
 import com.github.fmaiassistent.player.AttributeDefinitions;
 import com.github.fmaiassistent.player.FieldDef;
+import com.github.fmaiassistent.service.DataIntegrityValidator;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ModalityMode;
 import com.vaadin.flow.component.UI;
@@ -74,12 +75,13 @@ public class MainView extends VerticalLayout {
     private final ClubDatabaseService clubs;
     private final CompetitionDatabaseService competitions;
     private final AppSettingsService settings;
+    private final DataIntegrityValidator integrityValidator;
 
     private final Dialog loadingDialog = new Dialog();
     private final ProgressBar spinner = new ProgressBar();
-    private final Button loadButton = new Button("Load from RAM");
-    private final Button settingsButton = new Button("Settings");
-    private final Button filterButton = new Button("Filter");
+    private final Button loadButton = new Button(Lang.get("header.loadFromRam"));
+    private final Button settingsButton = new Button(Lang.get("header.settings"));
+    private final Button filterButton = new Button(Lang.get("header.filter"));
     private final Span status = new Span();
     private final Tabs tabs = new Tabs();
     private final Div content = new Div();
@@ -87,9 +89,9 @@ public class MainView extends VerticalLayout {
     private final Grid<ClubEntity> clubsGrid = new Grid<>();
     private final Grid<CompetitionEntity> competitionsGrid = new Grid<>();
 
-    private final Tab playersTab = new Tab("Players");
-    private final Tab clubsTab = new Tab("Clubs");
-    private final Tab competitionsTab = new Tab("Competitions");
+    private final Tab playersTab = new Tab(Lang.get("tab.players"));
+    private final Tab clubsTab = new Tab(Lang.get("tab.clubs"));
+    private final Tab competitionsTab = new Tab(Lang.get("tab.competitions"));
     private PlayerFilterCriteria playerFilter = PlayerFilterCriteria.empty();
     private ClubFilterCriteria clubFilter = ClubFilterCriteria.empty();
     private CompetitionFilterCriteria competitionFilter = CompetitionFilterCriteria.empty();
@@ -100,12 +102,14 @@ public class MainView extends VerticalLayout {
             PlayerDatabaseService players,
             ClubDatabaseService clubs,
             CompetitionDatabaseService competitions,
-            AppSettingsService settings) {
+            AppSettingsService settings,
+            DataIntegrityValidator integrityValidator) {
         this.loadAll = loadAll;
         this.players = players;
         this.clubs = clubs;
         this.competitions = competitions;
         this.settings = settings;
+        this.integrityValidator = integrityValidator;
         this.currency = settings.currency();
 
         setSizeFull();
@@ -165,9 +169,9 @@ public class MainView extends VerticalLayout {
     private void loadAllData() {
         UI ui = UI.getCurrent();
         loadButton.setEnabled(false);
-        loadButton.setText("Loading...");
+        loadButton.setText(Lang.get("header.loading"));
         loadingDialog.open();
-
+        
         CompletableFuture
                 .supplyAsync(() -> {
                     try {
@@ -183,9 +187,10 @@ public class MainView extends VerticalLayout {
                 .thenAccept(result -> ui.access(() -> {
                     updateStatus(result);
                     refreshSelectedTab();
-
+                    checkDataIntegrity();
+                    
                     Notification.show(
-                            "Loaded RAM data",
+                            Lang.get("notify.loaded"),
                             3000,
                             Notification.Position.TOP_CENTER
                     );
@@ -197,7 +202,7 @@ public class MainView extends VerticalLayout {
                                 : ex;
 
                         Notification.show(
-                                "Load failed: " + cause.getMessage(),
+                                Lang.get("notify.loadFailed", cause.getMessage()),
                                 8000,
                                 Notification.Position.TOP_CENTER
                         );
@@ -208,7 +213,7 @@ public class MainView extends VerticalLayout {
                 .whenComplete((result, ex) -> ui.access(() -> {
                     loadingDialog.close();
                     loadButton.setEnabled(true);
-                    loadButton.setText("Load from RAM");
+                    loadButton.setText(Lang.get("header.loadFromRam"));
                 }));
     }
 
@@ -224,65 +229,65 @@ public class MainView extends VerticalLayout {
 
     private void showPlayers() {
         List<PlayerColumn> columns = List.of(
-                new PlayerColumn("NAME", "Name", PlayerEntity::getName),
-                new PlayerColumn("AGE", "Age", PlayerEntity::getAge),
-                new PlayerColumn("HEIGHT_CM", "Height (cm)", PlayerEntity::getHeightCm),
-                new PlayerColumn("NATIONALITY", "Nationality", PlayerEntity::getNationality),
-                new PlayerColumn("CLUB", "Club", PlayerEntity::getClub),
-                new PlayerColumn("PLAYING_CLUB", "Playing Club", PlayerEntity::getPlayingClub),
-                new PlayerColumn("POSITION", "Position", PositionTextFormatter::format),
-                new PlayerColumn("CA", "Current Ability", PlayerEntity::getCa),
-                new PlayerColumn("PA", "Potential Ability", PlayerEntity::getPa),
-                new PlayerColumn("SALARY_WEEKLY_RAW", "Salary Weekly", PlayerEntity::getSalaryWeeklyRaw),
-                new PlayerColumn("ASKING_PRICE", "Asking Price", PlayerEntity::getAskingPrice),
-                new PlayerColumn("CONTRACT_END_DATE", "Contract End Date", PlayerEntity::getContractEndDate),
-                new PlayerColumn("TRANSFER_LISTED", "Transfer Listed", PlayerEntity::getTransferListed),
-                new PlayerColumn("LISTED_FOR_LOAN", "Listed For Loan", PlayerEntity::getListedForLoan),
-                new PlayerColumn("TRANSFER_AGREED", "Transfer Agreed", PlayerEntity::getTransferAgreed),
-                new PlayerColumn("FUTURE_TRANSFER_CLUB", "Future Transfer Club", PlayerEntity::getFutureTransferClub),
-                new PlayerColumn("FUTURE_TRANSFER_DATE", "Future Transfer Date", PlayerEntity::getFutureTransferDate),
-                new PlayerColumn("FUTURE_TRANSFER_CONTRACT_END_DATE", "Future Contract End", PlayerEntity::getFutureTransferContractEndDate),
-                new PlayerColumn("INJURED", "Injured", PlayerEntity::getInjured),
-                new PlayerColumn("INJURY", "Injury", PlayerEntity::getInjury),
-                new PlayerColumn("INJURY_LIGHT_TRAINING_DAYS_REMAINING", "Light Training Days", PlayerEntity::getInjuryLightTrainingDaysRemaining),
-                new PlayerColumn("INJURY_FULL_TRAINING_DAYS_REMAINING", "Full Training Days", PlayerEntity::getInjuryFullTrainingDaysRemaining),
-                new PlayerColumn("INJURY_EXPECTED_RETURN", "Expected Return", PlayerEntity::getInjuryExpectedReturn),
-                new PlayerColumn("CURRENT_REPUTATION", "Current Reputation", PlayerEntity::getCurrentReputation),
-                new PlayerColumn("HOME_REPUTATION", "Home Reputation", PlayerEntity::getHomeReputation),
-                new PlayerColumn("WORLD_REPUTATION", "World Reputation", PlayerEntity::getWorldReputation));
+                new PlayerColumn("NAME", Lang.get("col.name"), PlayerEntity::getName),
+                new PlayerColumn("AGE", Lang.get("col.age"), PlayerEntity::getAge),
+                new PlayerColumn("HEIGHT_CM", Lang.get("col.height"), PlayerEntity::getHeightCm),
+                new PlayerColumn("NATIONALITY", Lang.get("col.nationality"), PlayerEntity::getNationality),
+                new PlayerColumn("CLUB", Lang.get("col.club"), PlayerEntity::getClub),
+                new PlayerColumn("PLAYING_CLUB", Lang.get("col.playingClub"), PlayerEntity::getPlayingClub),
+                new PlayerColumn("POSITION", Lang.get("col.position"), PositionTextFormatter::format),
+                new PlayerColumn("CA", Lang.get("col.ca"), PlayerEntity::getCa),
+                new PlayerColumn("PA", Lang.get("col.pa"), PlayerEntity::getPa),
+                new PlayerColumn("SALARY_WEEKLY_RAW", Lang.get("col.salaryWeekly"), PlayerEntity::getSalaryWeeklyRaw),
+                new PlayerColumn("ASKING_PRICE", Lang.get("col.askingPrice"), PlayerEntity::getAskingPrice),
+                new PlayerColumn("CONTRACT_END_DATE", Lang.get("col.contractEnd"), PlayerEntity::getContractEndDate),
+                new PlayerColumn("TRANSFER_LISTED", Lang.get("col.transferListed"), PlayerEntity::getTransferListed),
+                new PlayerColumn("LISTED_FOR_LOAN", Lang.get("col.listedForLoan"), PlayerEntity::getListedForLoan),
+                new PlayerColumn("TRANSFER_AGREED", Lang.get("col.transferAgreed"), PlayerEntity::getTransferAgreed),
+                new PlayerColumn("FUTURE_TRANSFER_CLUB", Lang.get("col.futureTransferClub"), PlayerEntity::getFutureTransferClub),
+                new PlayerColumn("FUTURE_TRANSFER_DATE", Lang.get("col.futureTransferDate"), PlayerEntity::getFutureTransferDate),
+                new PlayerColumn("FUTURE_TRANSFER_CONTRACT_END_DATE", Lang.get("col.futureContractEnd"), PlayerEntity::getFutureTransferContractEndDate),
+                new PlayerColumn("INJURED", Lang.get("col.injured"), PlayerEntity::getInjured),
+                new PlayerColumn("INJURY", Lang.get("col.injury"), PlayerEntity::getInjury),
+                new PlayerColumn("INJURY_LIGHT_TRAINING_DAYS_REMAINING", Lang.get("col.lightTrainingDays"), PlayerEntity::getInjuryLightTrainingDaysRemaining),
+                new PlayerColumn("INJURY_FULL_TRAINING_DAYS_REMAINING", Lang.get("col.fullTrainingDays"), PlayerEntity::getInjuryFullTrainingDaysRemaining),
+                new PlayerColumn("INJURY_EXPECTED_RETURN", Lang.get("col.expectedReturn"), PlayerEntity::getInjuryExpectedReturn),
+                new PlayerColumn("CURRENT_REPUTATION", Lang.get("col.currentReputation"), PlayerEntity::getCurrentReputation),
+                new PlayerColumn("HOME_REPUTATION", Lang.get("col.homeReputation"), PlayerEntity::getHomeReputation),
+                new PlayerColumn("WORLD_REPUTATION", Lang.get("col.worldReputation"), PlayerEntity::getWorldReputation));
         List<PlayerEntity> rows = playerFilter.isEmpty() ? players.findAllPlayerEntities() : players.findPlayerEntities(playerFilter);
         setPlayerGrid(columns, rows);
         if (!playerFilter.isEmpty()) {
-            status.setText("Filtered players " + rows.size() + " | Total players " + players.countPlayers());
+            status.setText(Lang.get("status.filteredPlayers", rows.size(), players.countPlayers()));
         }
     }
 
     private void showClubs() {
         List<GridColumn> columns = List.of(
-                new GridColumn("NAME", "Name"),
-                new GridColumn("COMPETITION", "Competition"),
-                new GridColumn("NATION", "Nation"),
-                new GridColumn("REPUTATION", "Reputation"),
-                new GridColumn("BALANCE", "Balance"),
-                new GridColumn("TRANSFER_BUDGET", "Transfer Budget"),
-                new GridColumn("PAYROLL_BUDGET", "Payroll Budget"));
+                new GridColumn("NAME", Lang.get("col.nameClub")),
+                new GridColumn("COMPETITION", Lang.get("col.competition")),
+                new GridColumn("NATION", Lang.get("col.nation")),
+                new GridColumn("REPUTATION", Lang.get("col.reputation")),
+                new GridColumn("BALANCE", Lang.get("col.balance")),
+                new GridColumn("TRANSFER_BUDGET", Lang.get("col.transferBudget")),
+                new GridColumn("PAYROLL_BUDGET", Lang.get("col.payrollBudget")));
         List<ClubEntity> rows = clubs.findClubEntities(clubFilter);
         setClubGrid(columns, rows);
         if (!clubFilter.isEmpty()) {
-            status.setText("Filtered clubs " + rows.size() + " | Total clubs " + clubs.countClubs());
+            status.setText(Lang.get("status.filteredClubs", rows.size(), clubs.countClubs()));
         }
     }
 
     private void showCompetitions() {
         List<GridColumn> columns = List.of(
-                new GridColumn("NAME", "Name"),
-                new GridColumn("NATION", "Nation"),
-                new GridColumn("REPUTATION", "Reputation"),
-                new GridColumn("GENDER", "Gender"));
+                new GridColumn("NAME", Lang.get("col.nameClub")),
+                new GridColumn("NATION", Lang.get("col.nation")),
+                new GridColumn("REPUTATION", Lang.get("col.reputation")),
+                new GridColumn("GENDER", Lang.get("col.gender")));
         List<CompetitionEntity> rows = competitions.findCompetitionEntities(competitionFilter);
         setCompetitionGrid(columns, rows);
         if (!competitionFilter.isEmpty()) {
-            status.setText("Filtered competitions " + rows.size() + " | Total competitions " + competitions.countCompetitions());
+            status.setText(Lang.get("status.filteredCompetitions", rows.size(), competitions.countCompetitions()));
         }
     }
 
@@ -367,11 +372,11 @@ public class MainView extends VerticalLayout {
 
         VerticalLayout content = new VerticalLayout(
                 spinner,
-                new Span("Loading data...")
+                new Span(Lang.get("header.loading"))
         );
         content.setAlignItems(FlexComponent.Alignment.CENTER);
         content.setPadding(true);
-
+        
         loadingDialog.add(content);
     }
 
@@ -382,26 +387,26 @@ public class MainView extends VerticalLayout {
         dialog.setMaxWidth("calc(100vw - 32px)");
 
         VerticalLayout info = new VerticalLayout(detailLayout(List.of(
-                new DetailField("Name", player.getName()),
-                new DetailField("Age", player.getAge()),
-                new DetailField("Height", heightDisplay(player)),
-                new DetailField("Nationality", player.getNationality()),
-                new DetailField("Club", player.getClub()),
-                new DetailField("Playing Club", player.getPlayingClub()),
-                new DetailField("Position", PositionTextFormatter.format(player)),
-                new DetailField("Salary Weekly", salaryWeeklyDisplay(player.getSalaryWeeklyRaw())),
-                new DetailField("Asking Price", moneyDisplay(player.getAskingPrice())),
-                new DetailField("Joined Club Date", player.getJoinedClubDate()),
-                new DetailField("Contract End Date", player.getContractEndDate()),
-                new DetailField("Current Reputation", player.getCurrentReputation()),
-                new DetailField("Home Reputation", player.getHomeReputation()),
-                new DetailField("World Reputation", player.getWorldReputation()))));
+                new DetailField(Lang.get("detail.name"), player.getName()),
+                new DetailField(Lang.get("detail.age"), player.getAge()),
+                new DetailField(Lang.get("detail.height"), heightDisplay(player)),
+                new DetailField(Lang.get("detail.nationality"), player.getNationality()),
+                new DetailField(Lang.get("detail.club"), player.getClub()),
+                new DetailField(Lang.get("detail.playingClub"), player.getPlayingClub()),
+                new DetailField(Lang.get("detail.position"), PositionTextFormatter.format(player)),
+                new DetailField(Lang.get("detail.salaryWeekly"), salaryWeeklyDisplay(player.getSalaryWeeklyRaw())),
+                new DetailField(Lang.get("detail.askingPrice"), moneyDisplay(player.getAskingPrice())),
+                new DetailField(Lang.get("detail.joinedClubDate"), player.getJoinedClubDate()),
+                new DetailField(Lang.get("detail.contractEndDate"), player.getContractEndDate()),
+                new DetailField(Lang.get("detail.currentReputation"), player.getCurrentReputation()),
+                new DetailField(Lang.get("detail.homeReputation"), player.getHomeReputation()),
+                new DetailField(Lang.get("detail.worldReputation"), player.getWorldReputation()))));
         info.setPadding(false);
 
-        Checkbox showGoalkeeping = new Checkbox("Show goalkeeping attributes");
+        Checkbox showGoalkeeping = new Checkbox(Lang.get("detail.showGoalkeeping"));
         showGoalkeeping.setValue(isGoalkeeper(player));
-        ComboBox<String> inPossessionRole = roleComboBox("In possession role", PlayerRoleAttributeCatalog.IN_POSSESSION);
-        ComboBox<String> outOfPossessionRole = roleComboBox("Out of possession role", PlayerRoleAttributeCatalog.OUT_OF_POSSESSION);
+        ComboBox<String> inPossessionRole = roleComboBox(Lang.get("detail.inPossessionRole"), PlayerRoleAttributeCatalog.IN_POSSESSION);
+        ComboBox<String> outOfPossessionRole = roleComboBox(Lang.get("detail.outOfPossessionRole"), PlayerRoleAttributeCatalog.OUT_OF_POSSESSION);
         Div attributes = new Div();
         attributes.setWidthFull();
         renderAttributeColumns(attributes, player, showGoalkeeping.getValue(), Map.of());
@@ -432,9 +437,9 @@ public class MainView extends VerticalLayout {
 
         Div positions = positionField(player);
 
-        Tab infoTab = new Tab("Info");
-        Tab attributesTab = new Tab("Attributes");
-        Tab positionsTab = new Tab("Positions");
+        Tab infoTab = new Tab(Lang.get("detail.info"));
+        Tab attributesTab = new Tab(Lang.get("detail.attributes"));
+        Tab positionsTab = new Tab(Lang.get("detail.positions"));
         Tabs detailTabs = new Tabs(infoTab, attributesTab, positionsTab);
         Div detailContent = new Div(info);
         detailContent.setWidthFull();
@@ -450,7 +455,7 @@ public class MainView extends VerticalLayout {
             }
         });
 
-        Button close = new Button("Close", event -> dialog.close());
+        Button close = new Button(Lang.get("detail.close"), event -> dialog.close());
         close.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         dialog.add(detailTabs, detailContent);
         dialog.getFooter().add(close);
@@ -469,36 +474,47 @@ public class MainView extends VerticalLayout {
 
     private void openSettingsDialog() {
         Dialog dialog = new Dialog();
-        dialog.setHeaderTitle("Settings");
+        dialog.setHeaderTitle(Lang.get("settings.title"));
         dialog.setWidth("420px");
         dialog.setMaxWidth("calc(100vw - 32px)");
-
+        
         Select<MoneyCurrency> currencySelect = new Select<>();
-        currencySelect.setLabel("Currency");
+        currencySelect.setLabel(Lang.get("settings.currency"));
         currencySelect.setItems(MoneyCurrency.POUND, MoneyCurrency.DOLLAR, MoneyCurrency.EURO);
-        currencySelect.setItemLabelGenerator(MoneyCurrency::label);
+        currencySelect.setItemLabelGenerator(m -> trCurrencyLabel(m));
         currencySelect.setValue(currency);
-
-        Span file = new Span("Stored in " + settings.settingsPath());
+        
+        Select<String> langSelect = new Select<>();
+        langSelect.setLabel(Lang.get("settings.language"));
+        langSelect.setItems("English", "中文");
+        langSelect.setValue(Lang.isChinese() ? "中文" : "English");
+        
+        Span file = new Span(Lang.get("settings.storedIn") + " " + settings.settingsPath());
         file.getStyle()
                 .set("font-size", "var(--lumo-font-size-xs)")
                 .set("color", "var(--lumo-secondary-text-color)")
                 .set("overflow-wrap", "anywhere");
-
-        VerticalLayout layout = new VerticalLayout(currencySelect, file);
+        
+        VerticalLayout layout = new VerticalLayout(currencySelect, langSelect, file);
         layout.setPadding(false);
         layout.setSpacing(true);
         dialog.add(layout);
-
-        Button save = new Button("Save", event -> {
+        
+        Button save = new Button(Lang.get("settings.save"), event -> {
             currency = currencySelect.getValue() == null ? MoneyCurrency.POUND : currencySelect.getValue();
             settings.saveCurrency(currency);
+            String lang = langSelect.getValue();
+            if ("中文".equals(lang)) {
+                Lang.setLocale(java.util.Locale.CHINESE);
+            } else {
+                Lang.setLocale(java.util.Locale.ENGLISH);
+            }
             refreshSelectedTab();
-            Notification.show("Settings saved", 2500, Notification.Position.TOP_CENTER);
+            Notification.show(Lang.get("notify.settingsSaved"), 2500, Notification.Position.TOP_CENTER);
             dialog.close();
         });
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        Button cancel = new Button("Cancel", event -> dialog.close());
+        Button cancel = new Button(Lang.get("settings.cancel"), event -> dialog.close());
         dialog.getFooter().add(cancel, save);
         dialog.open();
     }
@@ -506,43 +522,43 @@ public class MainView extends VerticalLayout {
     private void openPlayerFilterDialog() {
         
         Dialog dialog = new Dialog();
-        dialog.setHeaderTitle("Player filter");
+        dialog.setHeaderTitle(Lang.get("filter.playerTitle"));
         dialog.setWidth("1280px");
         dialog.setMaxWidth("calc(100vw - 32px)");
 
-        TextField name = new TextField("Name contains");
+        TextField name = new TextField(Lang.get("filter.nameContains"));
         name.setValue(nullSafeValue(playerFilter.name()));
         Select<String> gender = new Select<>();
-        gender.setLabel("Gender");
+        gender.setLabel(Lang.get("filter.gender"));
         gender.setItems("", "male", "female");
-        gender.setItemLabelGenerator(value -> value == null || value.isBlank() ? "Any" : value);
+        gender.setItemLabelGenerator(value -> value == null || value.isBlank() ? Lang.get("filter.genderAny") : value);
         gender.setValue(nullSafeValue(playerFilter.gender()));
-        ComboBox<String> playingNation = comboBox("Playing nation", players.findPlayingNations(), playerFilter.playingNation());
-        ComboBox<String> playingCompetition = comboBox("Playing competition", players.findPlayingCompetitions(), playerFilter.playingCompetition());
-        ComboBox<String> club = comboBox("Club", players.findClubs(), playerFilter.club());
-        ComboBox<String> nationality = comboBox("Nationality", competitions.findNations(), playerFilter.nationality());
+        ComboBox<String> playingNation = comboBox(Lang.get("filter.playingNation"), players.findPlayingNations(), playerFilter.playingNation());
+        ComboBox<String> playingCompetition = comboBox(Lang.get("filter.playingCompetition"), players.findPlayingCompetitions(), playerFilter.playingCompetition());
+        ComboBox<String> club = comboBox(Lang.get("filter.clubFilter"), players.findClubs(), playerFilter.club());
+        ComboBox<String> nationality = comboBox(Lang.get("filter.nationality"), competitions.findNations(), playerFilter.nationality());
         nationality.setValue(nullSafeValue(playerFilter.nationality()));
-
-        IntegerField ageMin = intField("Age min", playerFilter.ageMin(), 1, 80);
-        IntegerField ageMax = intField("Age max", playerFilter.ageMax(), 1, 80);
-        IntegerField heightMin = intField("Height min (cm)", playerFilter.heightMin(), 100, 230);
-        IntegerField heightMax = intField("Height max (cm)", playerFilter.heightMax(), 100, 230);
-        IntegerField currentRepMin = intField("Current rep min", defaultInt(playerFilter.currentReputationMin(), 1), 1, 10000);
-        IntegerField currentRepMax = intField("Current rep max", playerFilter.currentReputationMax(), 1, 10000);
-        IntegerField homeRepMin = intField("Home rep min", defaultInt(playerFilter.homeReputationMin(), 1), 1, 10000);
-        IntegerField homeRepMax = intField("Home rep max", playerFilter.homeReputationMax(), 1, 10000);
-        IntegerField worldRepMin = intField("World rep min", defaultInt(playerFilter.worldReputationMin(), 1), 1, 10000);
-        IntegerField worldRepMax = intField("World rep max", playerFilter.worldReputationMax(), 1, 10000);
-        IntegerField caMin = intField("CA min", defaultInt(playerFilter.caMin(), 1), 1, 200);
-        IntegerField caMax = intField("CA max", playerFilter.caMax(), 1, 200);
-        IntegerField paMin = intField("PA min", defaultInt(playerFilter.paMin(), 1), 1, 200);
-        IntegerField paMax = intField("PA max", playerFilter.paMax(), 1, 200);
-        LongField askingMin = new LongField("Asking price min", playerFilter.askingPriceMin());
-        LongField askingMax = new LongField("Asking price max", playerFilter.askingPriceMax());
-        LongField salaryMax = new LongField("Weekly Salary max", playerFilter.salaryMax());
-        DatePicker contractFrom = new DatePicker("Contract end from");
+        
+        IntegerField ageMin = intField(Lang.get("filter.ageMin"), playerFilter.ageMin(), 1, 80);
+        IntegerField ageMax = intField(Lang.get("filter.ageMax"), playerFilter.ageMax(), 1, 80);
+        IntegerField heightMin = intField(Lang.get("filter.heightMin"), playerFilter.heightMin(), 100, 230);
+        IntegerField heightMax = intField(Lang.get("filter.heightMax"), playerFilter.heightMax(), 100, 230);
+        IntegerField currentRepMin = intField(Lang.get("filter.currentRepMin"), defaultInt(playerFilter.currentReputationMin(), 1), 1, 10000);
+        IntegerField currentRepMax = intField(Lang.get("filter.currentRepMax"), playerFilter.currentReputationMax(), 1, 10000);
+        IntegerField homeRepMin = intField(Lang.get("filter.homeRepMin"), defaultInt(playerFilter.homeReputationMin(), 1), 1, 10000);
+        IntegerField homeRepMax = intField(Lang.get("filter.homeRepMax"), playerFilter.homeReputationMax(), 1, 10000);
+        IntegerField worldRepMin = intField(Lang.get("filter.worldRepMin"), defaultInt(playerFilter.worldReputationMin(), 1), 1, 10000);
+        IntegerField worldRepMax = intField(Lang.get("filter.worldRepMax"), playerFilter.worldReputationMax(), 1, 10000);
+        IntegerField caMin = intField(Lang.get("filter.caMin"), defaultInt(playerFilter.caMin(), 1), 1, 200);
+        IntegerField caMax = intField(Lang.get("filter.caMax"), playerFilter.caMax(), 1, 200);
+        IntegerField paMin = intField(Lang.get("filter.paMin"), defaultInt(playerFilter.paMin(), 1), 1, 200);
+        IntegerField paMax = intField(Lang.get("filter.paMax"), playerFilter.paMax(), 1, 200);
+        LongField askingMin = new LongField(Lang.get("filter.askingPriceMin"), playerFilter.askingPriceMin());
+        LongField askingMax = new LongField(Lang.get("filter.askingPriceMax"), playerFilter.askingPriceMax());
+        LongField salaryMax = new LongField(Lang.get("filter.salaryMax"), playerFilter.salaryMax());
+        DatePicker contractFrom = new DatePicker(Lang.get("filter.contractEndFrom"));
         contractFrom.setValue(playerFilter.contractEndDateFrom());
-        DatePicker contractTo = new DatePicker("Contract end to");
+        DatePicker contractTo = new DatePicker(Lang.get("filter.contractEndTo"));
         contractTo.setValue(playerFilter.contractEndDateTo());
 
         FormLayout basicFilters = new FormLayout(
@@ -586,9 +602,9 @@ public class MainView extends VerticalLayout {
                 .set("gap", "16px")
                 .set("align-items", "start");
 
-        Tab filtersTab = new Tab("Filters");
-        Tab positionsTab = new Tab("Positions");
-        Tab attributesTab = new Tab("Attributes");
+        Tab filtersTab = new Tab(Lang.get("filter.filters"));
+        Tab positionsTab = new Tab(Lang.get("filter.positions"));
+        Tab attributesTab = new Tab(Lang.get("filter.attributes"));
         Tabs dialogTabs = new Tabs(filtersTab, positionsTab, attributesTab);
         Div dialogContent = new Div(playerTab);
         dialogContent.setWidthFull();
@@ -605,7 +621,7 @@ public class MainView extends VerticalLayout {
             }
         });
 
-        Button apply = new Button("Apply", event -> {
+        Button apply = new Button(Lang.get("filter.apply"), event -> {
             createAttributeFields(attributeFields, attributeLayout);
             if (!validPlayerFilter(
                     currentRepMin, currentRepMax,
@@ -640,14 +656,14 @@ public class MainView extends VerticalLayout {
             dialog.close();
         });
         apply.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-
-        Button clear = new Button("Clear", event -> {
+        
+        Button clear = new Button(Lang.get("filter.clear"), event -> {
             playerFilter = PlayerFilterCriteria.empty();
             showPlayers();
             updateStatus(null);
             dialog.close();
         });
-        Button cancel = new Button("Cancel", event -> dialog.close());
+        Button cancel = new Button(Lang.get("filter.cancel"), event -> dialog.close());
 
         dialog.add(dialogTabs, dialogContent);
         dialog.getFooter().add(clear, cancel, apply);
@@ -656,23 +672,23 @@ public class MainView extends VerticalLayout {
 
     private void openClubFilterDialog() {
         Dialog dialog = new Dialog();
-        dialog.setHeaderTitle("Club filter");
+        dialog.setHeaderTitle(Lang.get("filter.clubTitle"));
         dialog.setWidth("1280px");
         dialog.setMaxWidth("calc(100vw - 32px)");
-
+        
         List<ClubEntity> clubRows = clubs.findAllClubs();
-        ComboBox<String> name = comboBox("Name", distinctColumnValues(clubRows, "NAME"), clubFilter.name());
-        ComboBox<String> competition = comboBox("Competition", distinctColumnValues(clubRows, "COMPETITION"), clubFilter.competition());
-        ComboBox<String> nation = comboBox("Nation", distinctColumnValues(clubRows, "NATION"), clubFilter.nation());
-
-        IntegerField reputationMin = intField("Reputation min", clubFilter.reputationMin(), 1, 10000);
-        IntegerField reputationMax = intField("Reputation max", clubFilter.reputationMax(), 1, 10000);
-        LongField balanceMin = new LongField("Balance min", clubFilter.balanceMin());
-        LongField balanceMax = new LongField("Balance max", clubFilter.balanceMax());
-        LongField transferMin = new LongField("Transfer budget min", clubFilter.transferBudgetMin());
-        LongField transferMax = new LongField("Transfer budget max", clubFilter.transferBudgetMax());
-        LongField payrollMin = new LongField("Payroll budget min", clubFilter.payrollBudgetMin());
-        LongField payrollMax = new LongField("Payroll budget max", clubFilter.payrollBudgetMax());
+        ComboBox<String> name = comboBox(Lang.get("col.nameClub"), distinctColumnValues(clubRows, "NAME"), clubFilter.name());
+        ComboBox<String> competition = comboBox(Lang.get("col.competition"), distinctColumnValues(clubRows, "COMPETITION"), clubFilter.competition());
+        ComboBox<String> nation = comboBox(Lang.get("col.nation"), distinctColumnValues(clubRows, "NATION"), clubFilter.nation());
+        
+        IntegerField reputationMin = intField(Lang.get("filter.reputationMin"), clubFilter.reputationMin(), 1, 10000);
+        IntegerField reputationMax = intField(Lang.get("filter.reputationMax"), clubFilter.reputationMax(), 1, 10000);
+        LongField balanceMin = new LongField(Lang.get("filter.balanceMin"), clubFilter.balanceMin());
+        LongField balanceMax = new LongField(Lang.get("filter.balanceMax"), clubFilter.balanceMax());
+        LongField transferMin = new LongField(Lang.get("filter.transferBudgetMin"), clubFilter.transferBudgetMin());
+        LongField transferMax = new LongField(Lang.get("filter.transferBudgetMax"), clubFilter.transferBudgetMax());
+        LongField payrollMin = new LongField(Lang.get("filter.payrollMin"), clubFilter.payrollBudgetMin());
+        LongField payrollMax = new LongField(Lang.get("filter.payrollMax"), clubFilter.payrollBudgetMax());
 
         FormLayout filters = new FormLayout(
                 name, competition,
@@ -689,13 +705,13 @@ public class MainView extends VerticalLayout {
         dialogContent.setWidthFull();
         dialogContent.getStyle().set("max-height", "70vh").set("overflow", "auto");
 
-        Button apply = new Button("Apply", event -> {
+        Button apply = new Button(Lang.get("filter.apply"), event -> {
             if (!validIntegerField(reputationMin, 1, 10000)
                     || !validIntegerField(reputationMax, 1, 10000)
-                    || !validRange("Reputation", reputationMin.getValue(), reputationMax.getValue())
-                    || !validRange("Balance", balanceMin.value(), balanceMax.value())
-                    || !validRange("Transfer budget", transferMin.value(), transferMax.value())
-                    || !validRange("Payroll budget", payrollMin.value(), payrollMax.value())) {
+                    || !validRange(Lang.get("col.reputation"), reputationMin.getValue(), reputationMax.getValue())
+                    || !validRange(Lang.get("col.balance"), balanceMin.value(), balanceMax.value())
+                    || !validRange(Lang.get("col.transferBudget"), transferMin.value(), transferMax.value())
+                    || !validRange(Lang.get("col.payrollBudget"), payrollMin.value(), payrollMax.value())) {
                 return;
             }
             clubFilter = new ClubFilterCriteria(
@@ -710,14 +726,14 @@ public class MainView extends VerticalLayout {
             dialog.close();
         });
         apply.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-
-        Button clear = new Button("Clear", event -> {
+        
+        Button clear = new Button(Lang.get("filter.clear"), event -> {
             clubFilter = ClubFilterCriteria.empty();
             showClubs();
             updateStatus(null);
             dialog.close();
         });
-        Button cancel = new Button("Cancel", event -> dialog.close());
+        Button cancel = new Button(Lang.get("filter.cancel"), event -> dialog.close());
 
         dialog.add(dialogContent);
         dialog.getFooter().add(clear, cancel, apply);
@@ -726,15 +742,15 @@ public class MainView extends VerticalLayout {
 
     private void openCompetitionFilterDialog() {
         Dialog dialog = new Dialog();
-        dialog.setHeaderTitle("Competition filter");
+        dialog.setHeaderTitle(Lang.get("filter.competitionTitle"));
         dialog.setWidth("1280px");
         dialog.setMaxWidth("calc(100vw - 32px)");
-
-        ComboBox<String> name = comboBox("Name", competitions.findNames(), competitionFilter.name());
-        ComboBox<String> nation = comboBox("Nation", competitions.findNations(), competitionFilter.nation());
-        ComboBox<String> gender = comboBox("Gender", competitions.findGenders(), competitionFilter.gender());
-        IntegerField reputationMin = intField("Reputation min", competitionFilter.reputationMin(), 1, 10000);
-        IntegerField reputationMax = intField("Reputation max", competitionFilter.reputationMax(), 1, 10000);
+        
+        ComboBox<String> name = comboBox(Lang.get("col.nameClub"), competitions.findNames(), competitionFilter.name());
+        ComboBox<String> nation = comboBox(Lang.get("col.nation"), competitions.findNations(), competitionFilter.nation());
+        ComboBox<String> gender = comboBox(Lang.get("col.gender"), competitions.findGenders(), competitionFilter.gender());
+        IntegerField reputationMin = intField(Lang.get("filter.reputationMin"), competitionFilter.reputationMin(), 1, 10000);
+        IntegerField reputationMax = intField(Lang.get("filter.reputationMax"), competitionFilter.reputationMax(), 1, 10000);
 
         FormLayout filters = new FormLayout(
                 name, nation,
@@ -748,10 +764,10 @@ public class MainView extends VerticalLayout {
         dialogContent.setWidthFull();
         dialogContent.getStyle().set("max-height", "70vh").set("overflow", "auto");
 
-        Button apply = new Button("Apply", event -> {
+        Button apply = new Button(Lang.get("filter.apply"), event -> {
             if (!validIntegerField(reputationMin, 1, 10000)
                     || !validIntegerField(reputationMax, 1, 10000)
-                    || !validRange("Reputation", reputationMin.getValue(), reputationMax.getValue())) {
+                    || !validRange(Lang.get("col.reputation"), reputationMin.getValue(), reputationMax.getValue())) {
                 return;
             }
             competitionFilter = new CompetitionFilterCriteria(
@@ -764,14 +780,14 @@ public class MainView extends VerticalLayout {
             dialog.close();
         });
         apply.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-
-        Button clear = new Button("Clear", event -> {
+        
+        Button clear = new Button(Lang.get("filter.clear"), event -> {
             competitionFilter = CompetitionFilterCriteria.empty();
             showCompetitions();
             updateStatus(null);
             dialog.close();
         });
-        Button cancel = new Button("Cancel", event -> dialog.close());
+        Button cancel = new Button(Lang.get("filter.cancel"), event -> dialog.close());
 
         dialog.add(dialogContent);
         dialog.getFooter().add(clear, cancel, apply);
@@ -780,16 +796,16 @@ public class MainView extends VerticalLayout {
 
     private void updateStatus(DatabaseLoadAllService.LoadAllResult result) {
         if (result == null) {
-            status.setText("Players " + players.countPlayers()
-                    + " | Clubs " + clubs.countClubs()
-                    + " | Competitions " + competitions.countCompetitions());
+            status.setText(Lang.get("status.players", players.countPlayers())
+                    + " | " + Lang.get("status.clubs", clubs.countClubs())
+                    + " | " + Lang.get("status.competitions", competitions.countCompetitions()));
             return;
         }
-        status.setText("PID " + result.pid()
-                + " | Game date " + nullSafe(result.gameDate())
-                + " | Players " + result.players()
-                + " | Clubs " + result.clubs()
-                + " | Competitions " + result.competitions());
+        status.setText(Lang.get("status.pid", result.pid())
+                + " | " + Lang.get("status.gameDate", nullSafe(result.gameDate()))
+                + " | " + Lang.get("status.players", result.players())
+                + " | " + Lang.get("status.clubs", result.clubs())
+                + " | " + Lang.get("status.competitions", result.competitions()));
     }
 
     private static String display(Object value) {
@@ -1106,7 +1122,7 @@ public class MainView extends VerticalLayout {
             PlayerEntity player,
             PlayerAttributeCatalog.AttributeCategory category,
             Map<String, String> rolePriorities) {
-        Span title = new Span(category.name());
+        Span title = new Span(attributeCategoryTitle(category));
         title.getStyle()
                 .set("font-weight", "700")
                 .set("padding-bottom", "6px")
@@ -1118,7 +1134,7 @@ public class MainView extends VerticalLayout {
                 .set("gap", "4px");
         for (PlayerAttributeCatalog.AttributeDefinition attribute : category.attributes()) {
             Object value = attributeValue(player, attribute.columnName());
-            column.add(attributeRow(attribute.displayName(), value, rolePriority(rolePriorities, attribute.columnName())));
+            column.add(attributeRow(attributeLabel(attribute), value, rolePriority(rolePriorities, attribute.columnName())));
         }
         return column;
     }
@@ -1189,6 +1205,23 @@ public class MainView extends VerticalLayout {
             return PlayerRoleAttributeCatalog.priorities(PlayerRoleAttributeCatalog.OUT_OF_POSSESSION, outOfPossessionRole.getValue());
         }
         return Map.of();
+    }
+
+    private static String attributeCategoryTitle(PlayerAttributeCatalog.AttributeCategory category) {
+        String key = switch (category.name()) {
+            case "Technical" -> "attr.technical";
+            case "Set Pieces" -> "attr.setPieces";
+            case "Mental" -> "attr.mental";
+            case "Physical" -> "attr.physical";
+            case "Goalkeeping" -> "attr.goalkeeping";
+            case "Hidden Attributes" -> "attr.hidden";
+            default -> category.name();
+        };
+        return Lang.get(key);
+    }
+
+    private static String attributeLabel(PlayerAttributeCatalog.AttributeDefinition attr) {
+        return Lang.get(attr.displayName());
     }
 
     private static boolean isGoalkeeper(PlayerEntity player) {
@@ -1319,6 +1352,32 @@ public class MainView extends VerticalLayout {
         return value == null || value.isBlank() ? "unknown" : value;
     }
 
+    private void checkDataIntegrity() {
+        List<PlayerEntity> allPlayers = players.findAllPlayerEntities();
+        DataIntegrityValidator.IntegrityReport report = integrityValidator.validate(
+                allPlayers.size(), clubs.countClubs(), allPlayers);
+        if (!report.valid()) {
+            StringBuilder msg = new StringBuilder(Lang.get("notify.dataIntegrityWarning"));
+            for (var issue : report.issues()) {
+                if (issue.level() == DataIntegrityValidator.Level.ERROR) {
+                    msg.append("\n- ").append(issue.message());
+                }
+            }
+            Notification.show(msg.toString(), 15000, Notification.Position.TOP_CENTER);
+        }
+    }
+
+    private static String trCurrencyLabel(MoneyCurrency currency) {
+        if (Lang.isChinese()) {
+            return switch (currency) {
+                case POUND -> "英镑 (£)";
+                case DOLLAR -> "美元 ($)";
+                case EURO -> "欧元 (€)";
+            };
+        }
+        return currency.label();
+    }
+
     private static boolean sameText(String left, String right) {
         return left != null && right != null && left.equalsIgnoreCase(right);
     }
@@ -1432,23 +1491,23 @@ public class MainView extends VerticalLayout {
             return true;
         }
         if (value < min || value > max) {
-            Notification.show(field.getLabel() + " must be between " + min + " and " + max, 5000, Notification.Position.TOP_CENTER);
+            Notification.show(field.getLabel() + Lang.get("validation.between", min, max), 5000, Notification.Position.TOP_CENTER);
             return false;
         }
         return true;
     }
-
+    
     private static boolean validRange(String label, Integer min, Integer max) {
         if (min != null && max != null && min > max) {
-            Notification.show(label + " min must be less than or equal to max", 5000, Notification.Position.TOP_CENTER);
+            Notification.show(label + Lang.get("validation.minMax"), 5000, Notification.Position.TOP_CENTER);
             return false;
         }
         return true;
     }
-
+    
     private static boolean validRange(String label, Long min, Long max) {
         if (min != null && max != null && min > max) {
-            Notification.show(label + " min must be less than or equal to max", 5000, Notification.Position.TOP_CENTER);
+            Notification.show(label + Lang.get("validation.minMax"), 5000, Notification.Position.TOP_CENTER);
             return false;
         }
         return true;
@@ -1526,10 +1585,10 @@ public class MainView extends VerticalLayout {
 
     private static String attributeFilterCategoryTitle(String categoryName) {
         if (PlayerAttributeCatalog.GOALKEEPING.equals(categoryName)) {
-            return "Goalkeeper";
+            return Lang.get("filterAttr.goalkeeper");
         }
         if ("Hidden Attributes".equals(categoryName)) {
-            return "Hidden";
+            return Lang.get("filterAttr.hidden");
         }
         return categoryName;
     }

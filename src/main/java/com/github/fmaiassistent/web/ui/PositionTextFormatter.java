@@ -14,6 +14,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.github.fmaiassistent.web.ui.Lang.get;
+
 public final class PositionTextFormatter {
     private PositionTextFormatter() {
     }
@@ -50,18 +52,18 @@ public final class PositionTextFormatter {
     public static String positionLevelText(Object score) {
         Integer value = asInteger(score);
         if (value == null || value <= 4) {
-            return "Cannot play";
+            return Lang.get("pos.cannotPlay");
         }
         if (value <= 8) {
-            return "Can play";
+            return Lang.get("pos.canPlay");
         }
         if (value <= 14) {
-            return "Is competent at";
+            return Lang.get("pos.competent");
         }
         if (value <= 17) {
-            return "Is accomplished at";
+            return Lang.get("pos.accomplished");
         }
-        return "Is natural at";
+        return Lang.get("pos.natural");
     }
 
     private static PlayerPosition playerPosition(FieldDef field, PlayerEntity player) {
